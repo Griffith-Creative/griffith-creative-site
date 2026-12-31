@@ -15,8 +15,10 @@
     "run_worker_first": true
   },
   "observability": { "enabled": true },
+  // The sender is verified in Resend for griffithcreative.co. Without this the form sends from Resend's shared test sender.
+  "vars": { "CONTACT_FROM_ADDRESS": "Griffith Creative <hello@griffithcreative.co>" },
   // Secrets (set once with `wrangler secret put`): RESEND_API_KEY, CONTACT_FORM_SECRET.
-  // Optional vars: CONTACT_TO_ADDRESS, CONTACT_FROM_ADDRESS.
+  // Optional var: CONTACT_TO_ADDRESS (defaults to hello@griffithcreative.co).
   // Griffith Creative account. Not a secret; it keeps a deploy from landing in another account.
   "account_id": "0c2d0439ce4e1ee1ec8cae6f416d4a4f",
   // Stage 1: test address on workers.dev only. At cutover, add:
