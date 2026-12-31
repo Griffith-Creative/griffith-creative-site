@@ -17,8 +17,11 @@
   "observability": { "enabled": true },
   // Secrets (set once with `wrangler secret put`): RESEND_API_KEY, CONTACT_FORM_SECRET.
   // Optional vars: CONTACT_TO_ADDRESS, CONTACT_FROM_ADDRESS.
-  "routes": [
-    { "pattern": "www.griffithcreative.co", "custom_domain": true },
-    { "pattern": "griffithcreative.co", "custom_domain": true }
-  ]
+  // Griffith Creative account. Not a secret; it keeps a deploy from landing in another account.
+  "account_id": "0c2d0439ce4e1ee1ec8cae6f416d4a4f",
+  // Stage 1: test address on workers.dev only. At cutover, add:
+  //   "routes": [{ "pattern": "www.griffithcreative.co", "custom_domain": true },
+  //              { "pattern": "griffithcreative.co", "custom_domain": true }]
+  // and set workers_dev to false. The old DNS records for both names must be removed first.
+  "workers_dev": true
 }
