@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { env } from 'cloudflare:workers';
 
 // Abuse controls without a shared store: a signed timestamp on the form (rejects instant
 // bot submits and stale replays) plus a per-instance IP throttle. Upgrade path is Turnstile.
-// The token is minted by /api/form-token so the contact page itself can stay static and
-// keep its CDN cache.
-const SECRET = process.env.CONTACT_FORM_SECRET ?? process.env.RESEND_API_KEY ?? 'dev';
+// The token is minted by /api/form-token/ (worker/index.ts) so the contact page itself stays a static file.
+const SECRET = env.CONTACT_FORM_SECRET ?? env.RESEND_API_KEY ?? 'dev';
 const MIN_FILL_MS = 3000;
 const MAX_AGE_MS = 2 * 60 * 60 * 1000;
 

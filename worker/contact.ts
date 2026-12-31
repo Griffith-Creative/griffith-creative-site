@@ -1,8 +1,6 @@
-import type { APIRoute } from 'astro';
+import { env } from 'cloudflare:workers';
 import { Resend } from 'resend';
-import { tokenOk } from '../../lib/form-token';
-
-export const prerender = false;
+import { tokenOk } from './form-token';
 
 // Abuse controls without a shared store: the signed timestamp from /api/form-token plus a
 // per-instance IP throttle. Upgrade path is Turnstile.
@@ -18,11 +16,11 @@ const throttled = (ip: string) => {
   return recent.length > MAX_PER_WINDOW;
 };
 
-const TO_ADDRESS = process.env.CONTACT_TO_ADDRESS ?? 'hello@griffithcreative.co';
+const TO_ADDRESS = env.CONTACT_TO_ADDRESS ?? 'hello@griffithcreative.co';
 // Defaults to Resend's shared onboarding sender, which works without domain verification.
 // Once griffithcreative.co is verified in Resend, set CONTACT_FROM_ADDRESS to e.g. 'Griffith Creative <hello@griffithcreative.co>'.
 const FROM_ADDRESS =
-  process.env.CONTACT_FROM_ADDRESS ?? 'Griffith Creative <onboarding@resend.dev>';
+  env.CONTACT_FROM_ADDRESS ?? 'Griffith Creative <onboarding@resend.dev>';
 
 const SERVICES = new Set(['design-build', 'enterprise', 'systems', 'care', 'not-sure']);
 const BUDGETS = new Set(['under-10k', '10-25k', '25-75k', '75k-plus', 'not-sure']);
@@ -30,7 +28,8 @@ const BUDGETS = new Set(['under-10k', '10-25k', '25-75k', '75k-plus', 'not-sure'
 const escape = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-export const POST: APIRoute = async ({ request, redirect }) => {
+export const contact = async (request: Request): Promise<Response> => {
+  const redirect = (path: string, status: number) => Response.redirect(new URL(path, request.url).href, status);
   let data: FormData;
   try {
     data = await request.formData();
@@ -48,7 +47,7 @@ export const POST: APIRoute = async ({ request, redirect }) => {
     return redirect('/contact/?error=1', 303);
   }
 
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
   if (throttled(ip)) {
     return new Response('Too many requests', { status: 429 });
   }
@@ -70,7 +69,7 @@ export const POST: APIRoute = async ({ request, redirect }) => {
     return redirect('/contact/?error=1', 303);
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
+  const apiKey = env.RESEND_API_KEY;
   if (!apiKey) {
     console.error('RESEND_API_KEY is not configured');
     return redirect('/contact/?error=1', 303);
@@ -151,5 +150,3 @@ export const POST: APIRoute = async ({ request, redirect }) => {
 
   return redirect('/contact/thanks/', 303);
 };
-
-export const GET: APIRoute = () => new Response('Method Not Allowed', { status: 405 });

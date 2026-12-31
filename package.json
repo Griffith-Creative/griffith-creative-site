@@ -14,7 +14,6 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.3",
-    "@astrojs/vercel": "^11.0.8",
     "@tailwindcss/vite": "^4.3.3",
     "astro": "^7.2.6",
     "astro-seo": "^1.1.0",
@@ -22,6 +21,7 @@
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
-    "puppeteer": "^25.9.0"
+    "puppeteer": "^25.9.0",
+    "wrangler": "^4.177.0"
   }
 }
