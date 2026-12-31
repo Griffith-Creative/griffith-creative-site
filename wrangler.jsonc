@@ -21,9 +21,12 @@
   // Optional var: CONTACT_TO_ADDRESS (defaults to hello@griffithcreative.co).
   // Griffith Creative account. Not a secret; it keeps a deploy from landing in another account.
   "account_id": "0c2d0439ce4e1ee1ec8cae6f416d4a4f",
-  // Stage 1: test address on workers.dev only. At cutover, add:
-  //   "routes": [{ "pattern": "www.griffithcreative.co", "custom_domain": true },
-  //              { "pattern": "griffithcreative.co", "custom_domain": true }]
-  // and set workers_dev to false. The old DNS records for both names must be removed first.
-  "workers_dev": true
+  // The live domain. The Worker redirects the bare domain to www (worker/index.ts).
+  "routes": [
+    { "pattern": "www.griffithcreative.co", "custom_domain": true },
+    { "pattern": "griffithcreative.co", "custom_domain": true }
+  ],
+  // No second public copy of the site on a workers.dev address.
+  "workers_dev": false,
+  "preview_urls": false
 }
