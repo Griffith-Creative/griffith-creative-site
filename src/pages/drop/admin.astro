@@ -1,0 +1,193 @@
+---
+import Drop from '../../layouts/Drop.astro';
+// Owner view. Reached only through worker/drop.ts after the Cloudflare Access check.
+---
+
+<Drop title="Drop links">
+  <div class="pt-12 pb-14 lg:pt-20 lg:pb-28 flex flex-col gap-10 lg:gap-12">
+    <h1 class="drop-h1">Drop links</h1>
+
+    <form id="new-link" class="flex flex-col items-start gap-5 lg:flex-row lg:items-end">
+      <div class="w-full lg:w-[400px]">
+        <label for="label" class="drop-label">Label, only you see it</label>
+        <input id="label" name="label" required maxlength="80" autocomplete="off" class="field h-12 py-0" />
+      </div>
+      <div class="w-full lg:w-[200px]">
+        <label for="days" class="drop-label">Closes after</label>
+        <select id="days" name="days" class="field drop-select h-12 py-0">
+          <option value="1">1 day</option>
+          <option value="3">3 days</option>
+          <option value="7" selected>7 days</option>
+          <option value="14">14 days</option>
+          <option value="30">30 days</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary h-12 py-0">Make link</button>
+    </form>
+
+    <div id="made" hidden>
+      <p id="made-label" class="drop-label"></p>
+      <div class="flex flex-col items-start gap-3 lg:flex-row">
+        <div id="made-url" class="drop-value"></div>
+        <button type="button" id="made-copy" class="btn btn-secondary h-12 py-0">Copy link</button>
+      </div>
+    </div>
+
+    <p id="error" role="alert" hidden class="border border-red-500/40 bg-red-500/10 text-red-200 text-sm px-4 py-3 rounded-lg">
+      That did not go through. Reload the page and try again.
+    </p>
+
+    <div id="entries" class="pt-2 border-b border-line"></div>
+  </div>
+</Drop>
+
+<style is:global>
+  .drop-select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6' fill='none'%3E%3Cpath d='M1 1l3.5 3.5L8 1' stroke='%23b8b2a6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 15px center;
+  }
+  .drop-value {
+    flex: 1; min-width: 0; width: 100%; min-height: 48px; padding: 12.5px 14px;
+    font-family: var(--font-mono); font-size: 14px; line-height: 1.5; color: var(--color-offwhite);
+    background: var(--color-dark-secondary); border: 1px solid rgb(240 236 228 / 0.4); border-radius: 8px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .drop-danger { color: #f87171; padding-inline: 16px; }
+  .drop-danger:hover { color: #fca5a5; }
+  .drop-entry { border-top: 1px solid var(--color-line); padding-block: 24px; display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+  .drop-row { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; width: 100%; }
+  .drop-row h2 { font-family: var(--font-sans); font-weight: 600; letter-spacing: 0; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+  .drop-row .drop-act { margin-top: 8px; }
+  .drop-meta.drop-gold { color: var(--color-accent); }
+  .drop-pair { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; width: 100%; }
+  .drop-confirm { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+  .drop-confirm > div { display: flex; gap: 24px; }
+  @media (min-width: 1024px) {
+    .drop-row { display: grid; grid-template-columns: 320px 280px 200px auto 1fr; gap: 0; align-items: center; min-height: 100px; }
+    .drop-row h2 { font-size: 20px; padding-right: 24px; }
+    .drop-row .drop-act { margin-top: 0; }
+    .drop-row .drop-danger { justify-self: end; }
+    .drop-pair { flex-direction: row; }
+    .drop-confirm { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; }
+    .drop-confirm h2 { font-size: 20px; }
+  }
+</style>
+
+<script>
+  type Link = { id: string; label: string; closes: number; received?: number };
+  const api = '/drop/admin/api/links';
+  const $ = (id: string) => document.getElementById(id)!;
+  const shown = new Map<string, string>(); // id -> revealed text, kept only while the page is open
+  let links: Link[] = [];
+  let confirming = '';
+
+  const el = (tag: string, cls = '', text = '') => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  };
+  const button = (cls: string, text: string, onClick: (b: HTMLButtonElement) => void) => {
+    const b = el('button', `btn h-12 py-0 ${cls}`, text) as HTMLButtonElement;
+    b.type = 'button';
+    b.addEventListener('click', () => onClick(b));
+    return b;
+  };
+  const day = (ms: number, long = false) =>
+    new Date(ms).toLocaleDateString('en-US', long ? { month: 'long', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' });
+  const stamp = (ms: number) =>
+    `${day(ms)}, ${new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+  const urlFor = (id: string) => `${location.origin}/drop/${id}/`;
+  const copy = async (text: string, b: HTMLButtonElement) => {
+    await navigator.clipboard.writeText(text);
+    const was = b.textContent;
+    b.textContent = 'Copied';
+    setTimeout(() => (b.textContent = was), 1500);
+  };
+  const call = async (path = '', init?: RequestInit) => {
+    $('error').hidden = true;
+    try {
+      const res = await fetch(api + path, init);
+      if (!res.ok) throw new Error(String(res.status));
+      return await res.json();
+    } catch (e) {
+      $('error').hidden = false;
+      throw e;
+    }
+  };
+
+  function render() {
+    const box = $('entries');
+    box.replaceChildren();
+    if (!links.length) box.append(el('p', 'drop-meta py-6', 'No links yet.'));
+    for (const link of links) {
+      const entry = el('div', 'drop-entry');
+      if (confirming === link.id) {
+        const c = el('div', 'drop-confirm');
+        const h = el('h2', '', `Delete ${link.label}? The text cannot be recovered.`);
+        h.style.cssText = 'font-family:var(--font-sans);font-weight:600;letter-spacing:0;line-height:1.5';
+        const acts = el('div');
+        acts.append(
+          button('btn-secondary', 'Keep', () => { confirming = ''; render(); }),
+          button('drop-danger', 'Delete', async () => {
+            await call(`/${link.id}`, { method: 'DELETE' });
+            shown.delete(link.id);
+            confirming = '';
+            await load();
+          }),
+        );
+        c.append(h, acts);
+        entry.append(c);
+        box.append(entry);
+        continue;
+      }
+      const row = el('div', 'drop-row');
+      const secret = shown.get(link.id);
+      const act = link.received
+        ? button('btn-secondary px-5 drop-act', secret === undefined ? 'Show' : 'Hide', async () => {
+            if (shown.has(link.id)) shown.delete(link.id);
+            else shown.set(link.id, (await call(`/${link.id}`)).secret);
+            render();
+          })
+        : button('btn-secondary px-5 drop-act', 'Copy link', (b) => copy(urlFor(link.id), b));
+      const del = button('drop-danger', 'Delete', () => { confirming = link.id; render(); });
+      row.append(
+        el('h2', '', link.label),
+        el('p', `drop-meta ${link.received ? 'drop-gold' : ''}`, link.received ? `Received ${stamp(link.received)}` : 'Waiting'),
+        el('p', 'drop-meta', `Closes ${day(link.closes)}`),
+        act,
+      );
+      entry.append(row);
+      if (secret !== undefined) {
+        const pair = el('div', 'drop-pair');
+        pair.append(el('div', 'drop-value', secret), button('btn-primary px-8', 'Copy', (b) => copy(secret, b)));
+        entry.append(pair);
+      }
+      // Delete sits at the end of the row on a wide screen and under everything on a phone.
+      (matchMedia('(min-width: 1024px)').matches ? row : entry).append(del);
+      box.append(entry);
+    }
+  }
+
+  async function load() {
+    links = (await call()).links;
+    render();
+  }
+
+  $('new-link').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const label = ($('label') as HTMLInputElement).value.trim();
+    const days = Number(($('days') as HTMLSelectElement).value);
+    const made: Link = await call('', { method: 'POST', body: JSON.stringify({ label, days }) });
+    $('made-label').textContent = `${made.label} link, closes ${day(made.closes, true)}`;
+    $('made-url').textContent = urlFor(made.id);
+    $('made').hidden = false;
+    ($('label') as HTMLInputElement).value = '';
+    await load();
+  });
+  $('made-copy').addEventListener('click', (e) => copy($('made-url').textContent!, e.currentTarget as HTMLButtonElement));
+  matchMedia('(min-width: 1024px)').addEventListener('change', render);
+  load();
+</script>

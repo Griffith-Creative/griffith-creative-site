@@ -1,0 +1,44 @@
+---
+// The client drop link pages: the logo and one task, no site navigation. Served only through
+// worker/drop.ts, which adds no-store and noindex headers.
+import '../styles/global.css';
+
+interface Props { title: string }
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="preload" href="/fonts/archivo-800.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/inter-variable.woff2" as="font" type="font/woff2" crossorigin />
+    <title>{title} | Griffith Creative</title>
+  </head>
+  <body class="min-h-screen">
+    <header class="container-site h-[68px] lg:h-[100px] flex items-center">
+      <a href="/" class="flex items-center gap-3 text-offwhite whitespace-nowrap hover:text-accent transition-colors">
+        <svg width="28" height="28" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="w-7 h-7 text-accent"><path fill="currentColor" d="M 81.60 25.47 A 40 40 0 1 1 74.53 18.40 L 53.46 39.46 L 50 36 L 36 50 L 50 64 L 64 50 L 60.54 46.54 Z"/></svg>
+        <span class="text-[17px] lg:text-xl"><span class="font-wordmark">Griffith</span> <span class="font-wordmark-light">Creative</span></span>
+      </a>
+    </header>
+    <main class="container-site"><slot /></main>
+  </body>
+</html>
+
+<style is:global>
+  .drop-h1 { font-size: 32px; line-height: 1.05; letter-spacing: -0.015em; }
+  .drop-lede { font-size: 16px; line-height: 1.65; color: var(--color-offwhite-muted); }
+  .drop-meta { font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--color-offwhite-dim); }
+  .drop-label { display: block; font-family: var(--font-mono); font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: var(--color-offwhite-muted); margin-bottom: 8px; }
+  .drop-link { font-size: 16px; line-height: 1.65; color: var(--color-offwhite); }
+  .drop-link:hover { color: var(--color-accent); }
+  @media (min-width: 1024px) {
+    .drop-h1 { font-size: 40px; }
+    .drop-lede, .drop-link { font-size: 19px; }
+  }
+</style>

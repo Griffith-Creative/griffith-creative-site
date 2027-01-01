@@ -1,0 +1,24 @@
+---
+import Drop from '../../layouts/Drop.astro';
+// %CLOSES% is filled in by worker/drop.ts with the link's close date.
+---
+
+<Drop title="Secure submission form">
+  <div class="py-14 lg:py-28 flex flex-col gap-10 lg:flex-row lg:gap-20">
+    <div class="lg:w-[400px] lg:shrink-0 flex flex-col gap-6">
+      <h1 class="drop-h1">Secure<br />submission form</h1>
+      <p class="drop-lede">Only Griffith Creative can read what you send. We copy it, then delete it.</p>
+      <p class="drop-meta">This link works once and closes %CLOSES%.</p>
+    </div>
+    <form method="POST" class="flex-1 min-w-0 flex flex-col items-start gap-5">
+      <div class="w-full">
+        <label for="secret" class="drop-label">Key, password, or login</label>
+        <textarea
+          id="secret" name="secret" required maxlength="10000" placeholder="Paste it here"
+          autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+          class="field block h-[200px] lg:h-[240px] resize-y"></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary px-12">Send</button>
+    </form>
+  </div>
+</Drop>

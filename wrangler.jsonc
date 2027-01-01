@@ -15,9 +15,13 @@
     "run_worker_first": true
   },
   "observability": { "enabled": true },
+  // Client drop link (worker/drop.ts). The key store has no id here: wrangler makes it on the first deploy.
+  // The feature stays off until the DROP_KEY secret exists, and the owner page stays shut until
+  // ACCESS_TEAM_DOMAIN and ACCESS_AUD are set from the Cloudflare Access application on /drop/admin.
+  "kv_namespaces": [{ "binding": "DROPS" }],
   // The sender is verified in Resend for griffithcreative.co. Without this the form sends from Resend's shared test sender.
   "vars": { "CONTACT_FROM_ADDRESS": "Griffith Creative <hello@griffithcreative.co>" },
-  // Secrets (set once with `wrangler secret put`): RESEND_API_KEY, CONTACT_FORM_SECRET.
+  // Secrets (set once with `wrangler secret put`): RESEND_API_KEY, CONTACT_FORM_SECRET, DROP_KEY (32 random bytes, base64).
   // Optional var: CONTACT_TO_ADDRESS (defaults to hello@griffithcreative.co).
   // Castle 11 account, because the griffithcreative.co domain sits there and Cloudflare only attaches a
   // domain to a Worker in the same account. Planned: move the domain and this Worker to the Griffith

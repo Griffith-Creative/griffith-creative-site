@@ -1,11 +1,10 @@
 // The whole site is static files in dist/. This Worker sits in front of them for three jobs:
-// the bare domain redirect, and the contact form's two endpoints.
+// the bare domain redirect, the contact form's two endpoints, and the client drop link (worker/drop.ts).
 import { contact } from './contact';
+import { drop, type DropEnv } from './drop';
 import { signToken } from './form-token';
 
-interface Env {
-  ASSETS: { fetch(request: Request): Promise<Response> };
-}
+type Env = DropEnv;
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -22,6 +21,7 @@ export default {
       if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
       return contact(request);
     }
+    if (url.pathname.startsWith('/drop/') || url.pathname === '/drop') return drop(request, env);
     return env.ASSETS.fetch(request);
   },
 };

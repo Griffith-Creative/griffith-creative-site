@@ -9,7 +9,7 @@ export default defineConfig({
   // Canonical URLs and the sitemap have always been slashed; make it explicit so every
   // internal href points at the canonical form instead of a redirect-free non-canonical hit.
   trailingSlash: 'always',
-  integrations: [sitemap({ filter: (page) => !page.includes('/contact/thanks') })],
+  integrations: [sitemap({ filter: (page) => !page.includes('/contact/thanks') && !page.includes('/drop/') })],
   vite: {
     plugins: [tailwindcss()],
     build: {
