@@ -35,7 +35,7 @@ const { title } = Astro.props;
   .drop-lede { font-size: 16px; line-height: 1.65; color: var(--color-offwhite-muted); }
   .drop-meta { font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--color-offwhite-dim); }
   .drop-label { display: block; font-family: var(--font-mono); font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: var(--color-offwhite-muted); margin-bottom: 8px; }
-  .drop-link { font-size: 16px; line-height: 1.65; color: var(--color-offwhite); }
+  .drop-link { display: inline-block; padding-block: 9px; margin-block: -9px; font-size: 16px; line-height: 1.65; color: var(--color-offwhite); text-decoration: underline; text-underline-offset: 3px; }
   .drop-link:hover { color: var(--color-accent); }
   @media (min-width: 1024px) {
     .drop-h1 { font-size: 40px; }

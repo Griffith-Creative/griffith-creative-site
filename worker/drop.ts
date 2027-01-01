@@ -54,18 +54,23 @@ async function accessOk(request: Request, env: DropEnv) {
     const part = (x: string) => JSON.parse(Buffer.from(x, 'base64url').toString());
     const header = part(h), payload = part(p);
     if (header.alg !== 'RS256') return false;
-    if (!certs || Date.now() - certs.at > 3_600_000 || !certs.keys.some((k) => k.kid === header.kid)) {
+    // Refetch hourly, or for a key id not seen yet (Access rotates keys) but at most once a minute,
+    // so a stranger sending made-up key ids cannot make the Worker fetch on every request.
+    const age = certs ? Date.now() - certs.at : Infinity;
+    if (age > 3_600_000 || (age > 60_000 && !certs!.keys.some((k) => k.kid === header.kid))) {
       const res = await fetch(`https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`);
-      certs = { at: Date.now(), keys: ((await res.json()) as { keys: (JsonWebKey & { kid: string })[] }).keys };
+      const keys = res.ok ? ((await res.json()) as { keys?: (JsonWebKey & { kid: string })[] }).keys : undefined;
+      if (Array.isArray(keys)) certs = { at: Date.now(), keys };
     }
-    const jwk = certs.keys.find((k) => k.kid === header.kid);
+    const jwk = certs?.keys.find((k) => k.kid === header.kid);
     if (!jwk) return false;
     const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
     const good = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, Buffer.from(s, 'base64url'), enc.encode(`${h}.${p}`));
     return good
       && ([] as string[]).concat(payload.aud).includes(env.ACCESS_AUD)
       && payload.iss === `https://${env.ACCESS_TEAM_DOMAIN}`
-      && payload.exp * 1000 > Date.now();
+      && payload.exp * 1000 > Date.now()
+      && (payload.nbf ?? 0) * 1000 <= Date.now() + 60_000;
   } catch {
     return false;
   }
@@ -124,7 +129,11 @@ async function admin(request: Request, env: DropEnv, kv: KV, path: string[]) {
   if (id && request.method === 'GET') {
     const rec = await read(kv, id);
     if (!rec?.secret) return json({ error: 'nothing here' }, 404);
-    return json({ secret: await unseal(env, id, rec.secret) });
+    try {
+      return json({ secret: await unseal(env, id, rec.secret) });
+    } catch {
+      return json({ error: 'cannot decrypt, DROP_KEY changed since this was sent' }, 500);
+    }
   }
   if (id && request.method === 'DELETE') {
     await kv.delete(id);
@@ -148,9 +157,12 @@ export async function drop(request: Request, env: DropEnv): Promise<Response> {
   if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
   if (!open) return page(env, request, 'closed');
 
-  const text = String((await request.formData()).get('secret') ?? '').trim();
-  if (!text || text.length > MAX_SECRET) return Response.redirect(request.url, 303);
-  // ponytail: two submits in the same instant both pass the check and the later one wins. Fine for one client pasting one key.
+  const form = await request.formData().catch(() => null);
+  const text = String(form?.get('secret') ?? ''); // stored as pasted, spaces and all
+  if (!text.trim() || text.length > MAX_SECRET) return Response.redirect(request.url, 303);
+  // ponytail: KV reads can lag a write by up to a minute, so "works once" has a one-minute soft edge: a second
+  // submit in that window replaces the first, and a submit just after the owner deletes brings the entry back.
+  // Fine for one client pasting one key. For a hard once-only, move the record to a Durable Object.
   await write(kv, id, { ...rec, received: Date.now(), secret: await seal(env, id, text) });
   return Response.redirect(new URL('/drop/sent/', request.url).href, 303);
 }

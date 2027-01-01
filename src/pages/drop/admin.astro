@@ -96,7 +96,8 @@ import Drop from '../../layouts/Drop.astro';
     return b;
   };
   const day = (ms: number, long = false) =>
-    new Date(ms).toLocaleDateString('en-US', long ? { month: 'long', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' });
+    // Pacific time, the same as the date the client sees on the link.
+    new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', ...(long ? { month: 'long', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' }) });
   const stamp = (ms: number) =>
     `${day(ms)}, ${new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
   const urlFor = (id: string) => `${location.origin}/drop/${id}/`;

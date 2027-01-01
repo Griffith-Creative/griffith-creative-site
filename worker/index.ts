@@ -21,7 +21,13 @@ export default {
       if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
       return contact(request);
     }
-    if (url.pathname.startsWith('/drop/') || url.pathname === '/drop') return drop(request, env);
+    // The drop pages are only ever served through drop(). Match the decoded, case-folded path so an
+    // encoded or capitalized spelling cannot reach the static files behind it.
+    let path = url.pathname;
+    try { path = decodeURIComponent(path); } catch { /* keep the raw path */ }
+    if (/^\/drop(\/|$)/i.test(path)) {
+      return url.pathname.startsWith('/drop/') ? drop(request, env) : new Response('Not found', { status: 404 });
+    }
     return env.ASSETS.fetch(request);
   },
 };

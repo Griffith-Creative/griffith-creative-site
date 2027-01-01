@@ -58,6 +58,7 @@ assert.equal(openPage.headers.get('cache-control'), 'no-store');
 assert.equal((await call('/drop/aaaaaaaaaaaaaaaaaaaaaa/')).status, 410); // unknown link reads as closed
 const form = (secret: string) => ({ method: 'POST', body: new URLSearchParams({ secret }) });
 assert.equal((await call(link, form('   '))).headers.get('location'), origin + link); // empty: back to the form
+assert.equal((await call(link, { method: 'POST', body: '{"not":"a form"}' })).status, 303); // a non-form body does not crash
 const sent = await call(link, form('s3cret-value\nline two'));
 assert.equal(sent.status, 303);
 assert.equal(sent.headers.get('location'), origin + '/drop/sent/');
